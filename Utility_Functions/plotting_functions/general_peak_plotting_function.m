@@ -30,7 +30,6 @@ end
         if color_by_unit
             [cluster_idx,cluster_colors,unit_or_cluster_number]= get_peak_idxs_colored_by_unit(config,peaks);
             unit_or_cluster = "unit";
-
         end
 
         for k=1:size(perms_of_dimensions,1)

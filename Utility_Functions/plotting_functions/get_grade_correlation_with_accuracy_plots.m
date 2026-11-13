@@ -1,4 +1,11 @@
-function [] = get_grade_correlation_with_accuracy_plots(config,transformed_or_not,blind_pass_table,randomly_sample,varargin)
+function [] = get_grade_correlation_with_accuracy_plots(config,transformed_or_not,blind_pass_table,randomly_sample,options)
+arguments
+    config struct
+    transformed_or_not 
+    blind_pass_table table
+    randomly_sample 
+    options.alternate_save_path = "";
+end
 %config: struct 
     %a struct that can be created via the following call: config = spikesort_config;
 %transformed_or_not: boolean
@@ -31,8 +38,11 @@ function [] = get_grade_correlation_with_accuracy_plots(config,transformed_or_no
 % blind_pass_table = blind_pass_table(randomly_chosen_rows,:);
 
 %create a file to save the plots to
-file_to_save_plain_plots_to = create_a_file_if_it_doesnt_exist_and_ret_abs_path(fullfile(config.parent_save_dir,"untransformed_grade_plots"));
-
+if options.alternate_save_path == ""
+    file_to_save_plain_plots_to = create_a_file_if_it_doesnt_exist_and_ret_abs_path(fullfile(config.parent_save_dir,"untransformed_grade_plots"));
+else
+    file_to_save_plain_plots_to = options.alternate_save_path;
+end
 
 
 %get the grades
@@ -78,12 +88,28 @@ for i=1:size(grades_array,2)
     for j=1:length(unique_accuracy_bins)
         [spread_of_grade_vals(j),percentile_grade_vals(j)] = std(grades_array(accuracy_bins==unique_accuracy_bins(j),i),"omitmissing");
     end
-    [R,P] = corrcoef(true_accuracy,grades_array(:,i));
+    try
+        [R,P] = corrcoef(true_accuracy,grades_array(:,i));
+    catch
+        fid = fopen('failed_to_make_plot_for_grade_'+string(i)+'.txt', 'wt');
+
+        % 2. Check if the file opened successfully before writing
+        if fid ~= -1
+            fprintf(fid, 'This is a line of text.\n');
+            fprintf(fid, 'This is another line.\n');
+
+            % 3. Close the file
+            fclose(fid);
+        else
+            error('File could not be opened.');
+        end
+    end
     errorbar(unique_accuracy_bins,percentile_grade_vals,spread_of_grade_vals,"-s","MarkerSize",10,...
-    "MarkerEdgeColor","blue","MarkerFaceColor",[0.65 0.85 0.90]);
+        "MarkerEdgeColor","blue","MarkerFaceColor",[0.65 0.85 0.90]);
     ylabel("Grade "+string(i))
     xlabel("Accuracy")
     title("Grade "+string(i))
+    format_poster_fig;
     subtitle("R:"+string(R(1,2))+" P:"+string(P(1,2)))
     saveas(f,fullfile(file_to_save_plain_plots_to,"Grade_"+string(i)+".png"))
     saveas(f,fullfile(file_to_save_plain_plots_to,"Grade_"+string(i)+".svg"))
