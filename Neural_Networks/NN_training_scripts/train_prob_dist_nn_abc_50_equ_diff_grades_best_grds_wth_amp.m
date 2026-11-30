@@ -51,7 +51,7 @@ end
 disp("Finished loading blind pass table");
 blind_pass_table(blind_pass_table.accuracy < 50,:) = [];
 
-blind_pass_table = add_cluster_median_amp_col(blind_pass_table,config);
+blind_pass_table = add_cluster_median_amp_col(blind_pass_table);
 
 
 [padded_grades,old_to_new_cell_array] = get_all_grades_with_padding(blind_pass_table,config);

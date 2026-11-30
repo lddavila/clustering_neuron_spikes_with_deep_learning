@@ -53,7 +53,7 @@ disp("Finished loading blind pass table");
 
 blind_pass_table(blind_pass_table.accuracy < 50,:) = [];
 
-blind_pass_table = add_cluster_median_amp_col(blind_pass_table,config);
+blind_pass_table = add_cluster_median_amp_col(blind_pass_table);
 
 [padded_grades,old_to_new_cell_array] = get_all_grades_with_padding(blind_pass_table,config);
 % formatted_grades = cell2mat(assemble_data_for_neural_net(list_of_features_to_add,blind_pass_table,config));
