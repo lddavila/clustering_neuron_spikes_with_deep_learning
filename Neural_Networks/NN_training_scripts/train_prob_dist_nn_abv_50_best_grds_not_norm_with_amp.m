@@ -2,7 +2,7 @@ function [] = train_prob_dist_nn_abv_50_best_grds_not_norm_with_amp(varargin)
 %here we'll only train nets on the grades that are supposedly good for over
 %accuracies over 50%, hopefully creating a more accurate or targeted
 %ensemble
-
+%output_1.txt
 [the_dir,~,~] = fileparts(mfilename('fullpath'));
 cd(the_dir);
 home_dir = cd("..");
@@ -100,7 +100,7 @@ if contains(pwd,"10595")
     % Start a new pool with fewer workers (e.g., 4 workers)
     parpool(40);
 end
-parfor i=1:length(thresholds)
+for i=1:length(thresholds)
     try
         already_done_nets = struct2table(dir(fullfile(dir_to_save_results_to,"*.mat")));
         current_threshold = thresholds(i);

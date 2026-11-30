@@ -1,4 +1,5 @@
 function [] = train_prob_dist_nn_abc_50_equ_diff_grades_best_grds_not_norm(varargin)
+%output_3.txt
 %here we'll only train nets on the grades that are supposedly good for over
 %accuracies over 50%, hopefully creating a more accurate or targeted
 %ensemble

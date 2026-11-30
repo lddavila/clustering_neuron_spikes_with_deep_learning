@@ -2,7 +2,7 @@ function [] = train_prob_dist_nn_abc_50_equ_diff_grades_best_grds(varargin)
 %here we'll only train nets on the grades that are supposedly good for over
 %accuracies over 50%, hopefully creating a more accurate or targeted
 %ensemble
-
+%output_4.txt
 [the_dir,~,~] = fileparts(mfilename('fullpath'));
 cd(the_dir);
 home_dir = cd("..");
