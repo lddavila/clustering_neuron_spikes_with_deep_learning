@@ -32,7 +32,7 @@ classdef refinement_queue
                         if length(current_dim{k}) <100
                             continue;
                         end
-                        temp_table = table({og_cluster_idx(current_dim{k})},new_channels(i,j),fp_to_aligned,'VariableNames',["cluster_idx","channels","fp_to_aligned"]);
+                        temp_table = table({og_cluster_idx(current_dim{k})},new_channels(i,j),fp_to_aligned,{og_ts(current_dim{k})},'VariableNames',["cluster_idx","channels","fp_to_aligned","timestamps"]);
 
                         temp_table = add_highest_amplitude_channel_col(temp_table,config,"aligned",aligned,"peaks",peaks,"use_parallel",false);
                         if config.has_ground_truth && config.debug_with_ground_truth

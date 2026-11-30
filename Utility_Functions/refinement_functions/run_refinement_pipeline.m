@@ -144,7 +144,7 @@ while current_queue.queue_length ~=0
             dimensions_for_main, ... %channels_for_main
             aligned, ... %aligned
             peaks,config,current_item, ...
-            current_item.current_data{1,"cluster_idx"}{1}); %peaks
+            current_item.current_data{1,"timestamps"}{1}); %og_ts
     else
         current_queue = current_queue.bulk_enqueue(cell_array_of_new_clusters,...%bulk_enqueue(cell_array_of_new_clusters,
             current_item.current_data{1,"cluster_idx"}{1},...% og_cluster_idx,
@@ -157,12 +157,12 @@ while current_queue.queue_length ~=0
             aligned, ... %aligned
             peaks,config, ...
             current_item.ancestor,...
-            current_item.current_data{1,"cluster_idx"}{1}); %peaks
+            current_item.current_data{1,"timestamps"}{1}); %og_ts
     end
 
     current_queue = current_queue.dequeue(); %remove the current item to clear it from the queue
 end
 
 
-blind_pass_table = vertcat(new_tables{:});
+blind_pass_table = current_queue.final_refined_list;
 end
