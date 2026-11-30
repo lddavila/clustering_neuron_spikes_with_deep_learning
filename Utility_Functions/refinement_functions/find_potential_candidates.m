@@ -19,7 +19,6 @@ for i=1:length(sliced_bp_table)
     locs_of_channels = get_probe_xy(); %get the x-y locations of the probe channels
     curr_bp = sliced_bp_table{i};
     rep_channel_1 = curr_bp{i,"ch_with_largest_pk_amp"};
-    rep_channel_2 = curr_bp{i,"ch_with_largest_pk_amp_2"};
     current_rep_wire_loc = locs_of_channels(rep_channel_1,:);
     distance_to_other_rep_wires = vecnorm(current_rep_wire_loc - locs_of_channels, 2, 2);
     nearby_wires = find(distance_to_other_rep_wires<options.max_euclidean_distance); 

@@ -17,6 +17,7 @@ arguments
     options.cluster_spike_windows = [];
     options.Max_Overlap_unit = NaN;
     options.plot_unclustered = true;
+    options.format_for_poster = false;
 end
 
 %ensure peaks is in a num_of_channels x number_of_peaks format
@@ -102,7 +103,9 @@ for i=1:size(combinations_of_dims,1)
     if options.legend_only_on_last && i==size(combinations_of_dims,1)
         legend();
     end
-    format_poster_fig();
+    if options.format_for_poster
+        format_poster_fig();
+    end
     if options.save_fig
         save_plots_in_all_formats(f,fullfile(options.dir_to_save_fig_to,options.save_name));
     end

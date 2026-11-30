@@ -1,8 +1,22 @@
-function [blind_pass_table] = add_overlap_percentage_col_and_max_overlap_unit(blind_pass_table,config)
+function [blind_pass_table] = add_overlap_percentage_col_and_max_overlap_unit(blind_pass_table,config,options)
+arguments
+blind_pass_table table
+config struct;
+options.timestamps = [];
+options.ground_truth = [];
+end
 % spikesort_config
+if isempty(options.timestamps)
 timestamps = importdata(config.TIMESTAMP_FP);
+else
+    timestamps = options.timestamps;
+end
 sliced_bp_table = slice_table_for_parallel_processing(blind_pass_table,[]);
-ground_truth = importdata(config.GT_FP);
+if isempty(options.ground_truth)
+    ground_truth = importdata(config.GT_FP);
+else
+    ground_truth = options.ground_truth;
+end
 time_delta = config.TIME_DELTA;
 max_overlap_unit = nan(size(blind_pass_table,1),1);
 overlap_percentages = cell(size(blind_pass_table,1),1);
