@@ -26,9 +26,9 @@ classdef refinement_queue
                 for j=1:size(cell_array_of_new_clusters,2)
                     current_dim = cell_array_of_new_clusters{i,j};
                     for k=1:length(current_dim)
-                        if k==loc_of_main_cluster(i)
-                            continue;
-                        end
+                        % if k==loc_of_main_cluster(i)
+                        %     continue;
+                        % end
                         if length(current_dim{k}) <100
                             continue;
                         end

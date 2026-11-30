@@ -36,7 +36,7 @@ config.expanded_grade_idxs = unique(og_grade_idx);
 disp("Finished getting config");
 
 dir_to_save_results_to = create_a_file_if_it_doesnt_exist_and_ret_abs_path( ...
-    fullfile(config.parent_save_dir,"probability_distr_nets_equalized_difficulty_grades_3_above_50"));
+    fullfile(config.parent_save_dir,"train_prob_dist_nn_abc_50_equ_diff_grades_best_grds"));
 % --- Load blind pass table ---
 if nargin < 1
     if contains(pwd,"10595")

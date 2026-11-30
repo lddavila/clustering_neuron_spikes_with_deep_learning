@@ -36,7 +36,7 @@ config.expanded_grade_idxs = unique(og_grade_idx);
 disp("Finished getting config");
 
 dir_to_save_results_to = create_a_file_if_it_doesnt_exist_and_ret_abs_path( ...
-    fullfile(config.parent_save_dir,"probability_distr_nets_equalized_difficulty_grades_3_above_50"));
+    fullfile(config.parent_save_dir,"train_prob_dist_nn_abc_50_equ_diff_grades_best_grds_wth_amp"));
 % --- Load blind pass table ---
 if nargin < 1
     if contains(pwd,"10595")
@@ -86,7 +86,7 @@ if contains(pwd,"10595")
     % Start a new pool with fewer workers (e.g., 4 workers)
     parpool(40);
 end
-parfor i=1:length(thresholds)
+for i=1:length(thresholds)
     try
         already_done_nets = struct2table(dir(fullfile(dir_to_save_results_to,"*.mat")));
         current_threshold = thresholds(i);

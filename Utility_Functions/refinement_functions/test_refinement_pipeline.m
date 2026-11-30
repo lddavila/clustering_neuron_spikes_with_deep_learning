@@ -31,4 +31,4 @@ sliced_bp_table = slice_table_for_parallel_processing(bp_2_ch,"fp_to_aligned");
 current_data = sliced_bp_table{1};
 %%
 clc;
-main_refinement_function(current_data,config,"use_parallel",false)
+main_refinement_function(current_data(1,:),config,"use_parallel",false)

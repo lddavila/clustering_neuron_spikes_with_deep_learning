@@ -128,7 +128,7 @@ while current_queue.queue_length ~=0
     %CANDIDATES IF THEY EXIST, VERY IMPORTANT !!!! DO NOT FORGET
 
     if ~isempty(current_item.parent_candidates)
-        local_candidates = union(current_item.parent_candidates{1},candidates);
+        local_candidates = union(current_item.parent_candidates{1},candidates{1});
     end
     if current_item.is_ancestor
         %bulk enqueue is just a wrapper around enqueue so that we can take
