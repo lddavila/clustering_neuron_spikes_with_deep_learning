@@ -116,7 +116,8 @@ while current_queue.queue_length ~=0
         "cluster_idx",current_item.current_data{1,"cluster_idx"}{1},...
         "candidate_peaks_already_filtered_down_to_cluster",true, ...
         "names_of_original_peak_channels",og_channels, ...
-        "names_of_candidate_peak_channels",local_candidates(logical(candidates_mask)));
+        "names_of_candidate_peak_channels",local_candidates(logical(candidates_mask)),...
+        "plot_result",true);
 
 
     %if the current item is an ancestor then we can pass it as the ancestor
@@ -130,37 +131,26 @@ while current_queue.queue_length ~=0
     if ~isempty(current_item.parent_candidates)
         local_candidates = union(current_item.parent_candidates{1},candidates{1});
     end
-    if current_item.is_ancestor
-        %bulk enqueue is just a wrapper around enqueue so that we can take
-        %all the data created for the new clusters created in the previous
-        %step and cleanly process it
-        current_queue = current_queue.bulk_enqueue(cell_array_of_new_clusters,...%bulk_enqueue(cell_array_of_new_clusters,
-            current_item.current_data{1,"cluster_idx"}{1},...% og_cluster_idx,
-            loc_of_main_cluster_per_row,...% loc_of_main_cluster,
-            new_core,...% new_core
-            local_candidates,...% parent_candidates,
-            cell_array_of_new_channel_combos,...% new_channels,
-            fp_to_aligned,...% fp_to_aligned)
-            dimensions_for_main, ... %channels_for_main
-            aligned, ... %aligned
-            peaks,config,current_item, ...
-            current_item.current_data{1,"timestamps"}{1}); %og_ts
-    else
-        current_queue = current_queue.bulk_enqueue(cell_array_of_new_clusters,...%bulk_enqueue(cell_array_of_new_clusters,
-            current_item.current_data{1,"cluster_idx"}{1},...% og_cluster_idx,
-            loc_of_main_cluster_per_row,...% loc_of_main_cluster,
-            new_core,...% new_core
-            local_candidates,...% parent_candidates,
-            cell_array_of_new_channel_combos,...% new_channels,
-            fp_to_aligned,...% fp_to_aligned)
-            dimensions_for_main, ... %channels_for_main
-            aligned, ... %aligned
-            peaks,config, ...
-            current_item.ancestor,...
-            current_item.current_data{1,"timestamps"}{1}); %og_ts
-    end
+
+    %bulk enqueue is just a wrapper around enqueue so that we can take
+    %all the data created for the new clusters created in the previous
+    %step and cleanly process it
+    current_queue = current_queue.bulk_enqueue(cell_array_of_new_clusters,...%bulk_enqueue(cell_array_of_new_clusters,
+        current_item.current_data{1,"cluster_idx"}{1},...% og_cluster_idx,
+        loc_of_main_cluster_per_row,...% loc_of_main_cluster,
+        new_core,...% new_core
+        local_candidates,...% parent_candidates,
+        cell_array_of_new_channel_combos,...% new_channels,
+        fp_to_aligned,...% fp_to_aligned)
+        dimensions_for_main, ... %channels_for_main
+        aligned, ... %aligned
+        peaks,config,current_item, ...
+        current_item.current_data{1,"timestamps"}{1}); %og_ts
+
 
     current_queue = current_queue.dequeue(); %remove the current item to clear it from the queue
+    
+    disp("remaining queue items:"+string(current_queue.queue_length))
 end
 
 

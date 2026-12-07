@@ -41,7 +41,25 @@ cell_array_of_new_channel_combos = cell(size(original_peaks,2),length(candidate_
 
 loc_of_main_cluster_per_combo = nan(size(original_peaks,2),length(candidate_peaks));
 size_of_main_cluster = nan(size(original_peaks,2),length(candidate_peaks));
+origState = warning('off', 'MATLAB:alphaShape:DupPointsBasicWarnId');
+if options.plot_result
+    figure;
+    scatter(original_peaks(:,1),original_peaks(:,2))
+    title("Original Cluster Detected")
+    if ~isempty(options.names_of_original_peak_channels)
+        try
+            xlabel("channel " + string(options.names_of_original_peak_channels(1)))
+        catch
+        end
+    end
 
+    if ~isempty(options.names_of_candidate_peak_channels)
+        try
+            ylabel("channel " + string(options.names_of_original_peak_channels(2)));
+        catch
+        end
+    end
+end
 for i=1:size(original_peaks,2)
     x = original_peaks(:,i);
     for j=1:length(candidate_peaks)
@@ -75,7 +93,7 @@ for i=1:size(original_peaks,2)
 
             point_region_id(is_in_region) = r;
             new_cluster_idx{r} = find(is_in_region);
-            
+
         end
 
         cell_array_of_new_cluster_idxs{i,j} = new_cluster_idx;
@@ -86,27 +104,27 @@ for i=1:size(original_peaks,2)
         size_of_main_cluster(i,j) = curr_big_size;
         if options.plot_result
             figure;
-            plot(shp, 'FaceAlpha', 0.2, 'EdgeColor', 'k'); hold on;
+            % plot(shp, 'FaceAlpha', 0.2, 'EdgeColor', 'k'); hold on;
             gscatter(x, y, point_region_id);
             title(sprintf('Points Assigned to %d Regions', num_splits));
             if ~isempty(options.names_of_original_peak_channels)
                 try
-                    xlabel(options.names_of_original_peak_channels(i))
+                    xlabel("channel " + string(options.names_of_original_peak_channels(i)))
                 catch
                 end
             end
 
             if ~isempty(options.names_of_candidate_peak_channels)
                 try
-                    ylabel(options.names_of_candidate_peak_channels(j));
+                    ylabel("channel " + string(options.names_of_candidate_peak_channels(j)) +" (candidate)");
                 catch
                 end
             end
-        end
+         end
 
     end
 end
-
+warning(origState)
 %we expect that there will be 1 main core of the cluster which retains no
 %matter what the split is (cluster collapse is an edge case here) and that
 %we can use that inherently stable core regardless of dimension to get a

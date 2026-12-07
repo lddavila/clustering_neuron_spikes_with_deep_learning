@@ -108,9 +108,9 @@ parfor i=1:length(sliced_every_permutation_of_both)
     c6 = isfile(fullfile(dictionaries_dir,current_tetrode+" spike_tetrode_dictonary.mat"));
     c7 = isfile(fullfile(dictionaries_dir,current_tetrode+" timing_tetrode_dictionary.mat"));
     c8 = isfile(fullfile(dictionaries_dir,current_tetrode+" sorted_spike_windows.mat"));
-    c9 = isfile(base_aligned_sw_name);
-    c10 = isfile(base_interp_raw_file_name);
-    c11 = isfile(base_aligned_sw_name);
+    % c9 = isfile(base_aligned_sw_name);
+    % c10 = isfile(base_interp_raw_file_name);
+    % c11 = isfile(base_aligned_sw_name);
 
     if ~all([c5,c6,c7,c8])
         send(q,[]);
