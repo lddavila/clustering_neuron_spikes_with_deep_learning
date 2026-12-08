@@ -75,7 +75,7 @@ config.ART_TETR_ARRAY = new_tetrode_array(rand_idxs,:);
 
 config.ground_truth_cell_array = importdata(config.GT_FP);
 config.spikesort.ground_truth_cell_array = importdata(config.GT_FP);
-config.debug_with_ground_truth = true;
+config.debug_with_ground_truth = false;
 config.run_full_clustering = true;
 config.percentiles_to_use = 80:-20:20;
 %% run the specified recording through the spike-sorter
