@@ -1,4 +1,4 @@
-function [] = train_nn_with_set_based_architecture_with_std(options)
+function [cell_array_of_wf] = train_nn_with_set_based_architecture_with_std(options)
 arguments
     options.blind_pass_table = [];
     options.waveform_data = [];
@@ -14,22 +14,15 @@ end
 if ~isempty(options.blind_pass_table)
     blind_pass_table = options.blind_pass_table;
 end
-
-%discretize accuracy
-blind_pass_table.discrete_accuracy = discretize(blind_pass_table.accuracy,0:1:100);
-%remove_any_with_too_few
-counted_stuff = groupcounts(blind_pass_table,"discrete_accuracy");
-is_less_than_100_group = counted_stuff{counted_stuff{:,"GroupCount"}<100,"discrete_accuracy"};
-blind_pass_table(ismember(blind_pass_table.discrete_accuracy,is_less_than_100_group),:) = [];
-blind_pass_table = equalize_classes(blind_pass_table,"class_to_use","discrete_accuracy");
-% blind_pass_table = sortrows(blind_pass_table,"accuracy","ascend");
-
 % get the cluster wf
 if options.is_local
     [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table,"use_minimal",true);
 else
-    [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table);
+    [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table,"balance_by_accuracy",true);
 end
+
+blind_pass_table.discrete_accuracy = discretize(blind_pass_table.accuracy,0:1:100);
+
 
 data_table = table(corresponding_bp_rows.("Max_Overlap_Unit"),cell_array_of_wf,corresponding_bp_rows.accuracy,'VariableNames',["Max_Overlap_Unit","aligned_wf","accuracy"]);
 split = partition_bp_tables(data_table,false,"split_into_test_train_val",true);
@@ -166,7 +159,10 @@ validation_loss = zeros(num_epochs,1);
 best_val_loss = inf;
 best_phiNet = phiNet;
 best_rhoNet = rhoNet;
+gradPhiAccum = [];
+gradRhoAccum = [];
 
+batch_size = 5;
 for epoch = 1:num_epochs
 
     shuffled_indices = randperm(num_clusters);
@@ -179,58 +175,59 @@ for epoch = 1:num_epochs
     rho_grad_norm = 0;
     weight_change = 0;
 
+    gradPhiAccum = [];
+    gradRhoAccum = [];
+
+    batch_size = 5;
+
     for j = 1:num_clusters
 
         i = shuffled_indices(j);
 
-        % Prepare cluster
         X = single(train_d{i}.');
         dlX = dlarray(X,'CB');
 
-        % Ground truth
         target = dlarray(true_accuracies(i),'CB');
 
         iteration = iteration + 1;
 
-        % Calculate loss and gradients
-        [loss, gradPhi, gradRho, prediction] = dlfeval( ...
-            @(p, r, x, t) model_loss(p, r, x, t, add_std=true), ...
-            phiNet, rhoNet, dlX, target);
+        [loss,gradPhi,gradRho,prediction] = dlfeval( ...
+            @(p,r,x,t) model_loss(p,r,x,t,add_std=true), ...
+            phiNet,rhoNet,dlX,target);
 
-        % Store prediction
-        epoch_predictions(i) = double(extractdata(prediction));
-
-        % Accumulate gradient norms
-        for k = 1:size(gradPhi,1)
-            phi_grad_norm = phi_grad_norm + ...
-                sum(gradPhi.Value{k}.^2,'all');
+        if isempty(gradPhiAccum)
+            gradPhiAccum = gradPhi;
+            gradRhoAccum = gradRho;
+        else
+            gradPhiAccum = dlupdate(@plus,gradPhiAccum,gradPhi);
+            gradRhoAccum = dlupdate(@plus,gradRhoAccum,gradRho);
         end
 
-        for k = 1:size(gradRho,1)
-            rho_grad_norm = rho_grad_norm + ...
-                sum(gradRho.Value{k}.^2,'all');
+        if mod(j,batch_size)==0 || j==num_clusters
+
+            current_batch_size = ...
+                min(batch_size,mod(j-1,batch_size)+1);
+
+            gradPhiAccum = dlupdate( ...
+                @(g) g./current_batch_size,gradPhiAccum);
+
+            gradRhoAccum = dlupdate( ...
+                @(g) g./current_batch_size,gradRhoAccum);
+
+            [phiNet,trailingAvgPhi,trailingAvgSqPhi] = adamupdate( ...
+                phiNet,gradPhiAccum, ...
+                trailingAvgPhi,trailingAvgSqPhi, ...
+                iteration,learning_rate);
+
+            [rhoNet,trailingAvgRho,trailingAvgSqRho] = adamupdate( ...
+                rhoNet,gradRhoAccum, ...
+                trailingAvgRho,trailingAvgSqRho, ...
+                iteration,learning_rate);
+
+            gradPhiAccum = [];
+            gradRhoAccum = [];
+
         end
-
-        % Update waveform encoder
-        old_weights = phiNet.Learnables.Value{1};
-
-        [phiNet,trailingAvgPhi,trailingAvgSqPhi] = adamupdate( ...
-            phiNet,gradPhi, ...
-            trailingAvgPhi,trailingAvgSqPhi, ...
-            iteration,learning_rate);
-
-        weight_change = max(abs( ...
-            extractdata(phiNet.Learnables.Value{1} - old_weights)),[],'all');
-
-        % Update cluster predictor
-        [rhoNet,trailingAvgRho,trailingAvgSqRho] = adamupdate( ...
-            rhoNet,gradRho, ...
-            trailingAvgRho,trailingAvgSqRho, ...
-            iteration,learning_rate);
-
-        % Track loss
-        epoch_loss = epoch_loss + double(extractdata(loss));
-
     end
 
     % Calculate epoch losses
@@ -263,9 +260,9 @@ for epoch = 1:num_epochs
     fprintf('Training loss: %.6f | Validation loss: %.6f\n', ...
         training_loss(epoch),validation_loss(epoch));
 
-    fprintf('Gradient norms: phi = %.8g | rho = %.8g\n', ...
-        sqrt(double(extractdata(phi_grad_norm))), ...
-        sqrt(double(extractdata(rho_grad_norm))));
+    % fprintf('Gradient norms: phi = %.8g | rho = %.8g\n', ...
+    %     sqrt(double(extractdata(phi_grad_norm))), ...
+    %     sqrt(double(extractdata(rho_grad_norm))));
 
     fprintf('Weight change: %.8g\n',weight_change);
 

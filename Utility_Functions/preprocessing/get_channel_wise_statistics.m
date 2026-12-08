@@ -1,7 +1,7 @@
 function [channel_wise_means,channel_wise_std] = get_channel_wise_statistics(ordered_list_of_channels,dir_with_channel_data,z_score_dir,scale_factor,config,what_is_computed)
 % z_score_dir = create_a_file_if_it_doesnt_exist_and_ret_abs_path(dir_to_save_z_score_files_to);
 % disp("Created Z Score directory")
-disp("Beginning get_channel_wise_statistics.m");
+% disp("Beginning get_channel_wise_statistics.m");
 channel_wise_mean_unmapped = nan(1,config.max_channel_number);
 channel_wise_std_unmapped = nan(1,config.max_channel_number);
 num_iterations = length(ordered_list_of_channels);
@@ -21,8 +21,8 @@ if ~ismember(fullfile(config.BLIND_PASS_DIR_PRECOMPUTED,"mean_and_std","mean_and
         current_channel = sliced_list_of_channels{i};
         if ~exist(fullfile(z_score_dir,current_channel+".mat"),"file")
             current_file = fullfile(dir_with_channel_data,current_channel);
-            disp(current_file)
-               disp(exist(current_file,"file"))
+            % disp(current_file)
+            %    disp(exist(current_file,"file"))
             channel_data = importdata(current_file);
             [channel_wise_z_score_data,channel_wise_mean_unmapped(i),channel_wise_std_unmapped(i)] = zscore(single(channel_data) * single(scale_factor));
             par_save(fullfile(z_score_dir,current_channel),channel_wise_z_score_data);

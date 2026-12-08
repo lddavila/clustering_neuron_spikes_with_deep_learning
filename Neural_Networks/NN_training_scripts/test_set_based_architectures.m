@@ -16,7 +16,7 @@ clc;
 train_nn_with_set_based_architecture("blind_pass_table",bp_2_ch,"is_local",true)
 %% run the training for the mean + std set neural network
 clc;
-train_nn_with_set_based_architecture_with_std("blind_pass_table",bp_2_ch,"is_local",true)
+cell_array_of_waveforms = train_nn_with_set_based_architecture_with_std("blind_pass_table",bp_2_ch,"is_local",true);
 %% now process individual clusters through rhoNet
 true_accuracies = cell2mat(cell_array_of_accuracies) ./ 100; %scale between 0 and 1
 loss = zeros(length(cell_array_of_sizes),1);
