@@ -24,7 +24,7 @@ if isempty(currentPool)
     cluster = parcluster("Processes");
     time_start = tic();
     if ~options.is_local
-        poolobj = parpool(cluster, 16);
+        poolobj = parpool(cluster, 32);
     else
         poolobj = parpool(cluster, 8);
     end
