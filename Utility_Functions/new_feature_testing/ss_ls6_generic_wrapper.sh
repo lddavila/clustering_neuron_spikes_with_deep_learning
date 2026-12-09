@@ -6,6 +6,6 @@ channels="$2"
 mkdir -p logs
 
 sbatch \
-    -o "logs/subset_rec${recording}_ch${channels}.txt" \
-    -e "logs/subset_rec${recording}_ch${channels}.txt" \
-    ss_ls6_generic_subset_job -n "$recording" -c "$channels"
+    -o "logs/subset_rec${recording}_ch${channels}_%j.out" \
+    -e "logs/subset_rec${recording}_ch${channels}_%j.err" \
+    ss_ls6_generic_subset_job.sh -n "$recording" -c "$channels"
