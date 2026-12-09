@@ -64,6 +64,8 @@ split_fp = split(config.BLIND_PASS_DIR_PRECOMPUTED,filesep);
 config.BLIND_PASS_DIR_PRECOMPUTED_ONLY_END = split_fp(end);
 
 config.GT_FP = fullfile(data_path,config.RECORDING_NAME,"ground_truth","ground_truth.mat");
+disp("Ground truth filepath");
+disp(config.GT_FP);
 config.TIMESTAMP_FP = fullfile(data_path,config.RECORDING_NAME,"timestamps","timestamps.mat");
 config.DIR_WITH_OG_CHANNEL_RECORDINGS = fullfile(data_path,config.RECORDING_NAME,"recordings_by_channel");
 disp("Finished Setting directories")
