@@ -4,11 +4,7 @@ arguments
     options.waveform_data = [];
     options.is_local = false;
 end
-% depth_level double
-%   options.get_config = false;
-%   options.create_dir_to_save_things_to = false;
-%   options.name_of_dir_to_save_things_to = "";
-%set up the paths
+
 [config,save_dir] = set_up_paths(2,"get_config",true,"create_dir_to_save_things_to",true,"name_of_dir_to_save_things_to","train_nn_with_set_based_architecture_with_std","overwrite_on_exist",true);
 
 if ~isempty(options.blind_pass_table)

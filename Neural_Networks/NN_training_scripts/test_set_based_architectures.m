@@ -11,12 +11,37 @@ bp_2_ch.fp_to_aligned = strrep(bp_2_ch.fp_to_aligned,"/","\");
 bp_2_ch.fp_to_aligned = strrep(bp_2_ch.fp_to_aligned,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\cluster_data");
 bp_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_2_ch.fp_to_sorted_spike_windows_after_purges,"/","\");
 bp_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_2_ch.fp_to_sorted_spike_windows_after_purges,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\cluster_data");
+
+%% load 2 channel rec 1
+bp_rec_1_2_ch = load("F:\subset_recording_spike_sorter_output\new_features_subset_1_600Neuron300SecondRecordingWithLevel1Noise_2_ch\prominance_and_peak_width_width_over_height\blind_pass_table.mat");
+bp_rec_1_2_ch = bp_rec_1_2_ch.data_to_save;
+bp_rec_1_2_ch.fp_to_aligned = strrep(bp_rec_1_2_ch.fp_to_aligned,"/","\");
+bp_rec_1_2_ch.fp_to_aligned = strrep(bp_rec_1_2_ch.fp_to_aligned,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\subset_recording_spike_sorter_output");
+bp_rec_1_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_rec_1_2_ch.fp_to_sorted_spike_windows_after_purges,"/","\");
+bp_rec_1_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_rec_1_2_ch.fp_to_sorted_spike_windows_after_purges,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\subset_recording_spike_sorter_output");
+
+
+%% load 2 channel rec 2
+bp_rec_2_2_ch = load("F:\subset_recording_spike_sorter_output\new_features_subset_2_600Neuron300SecondRecordingWithLevel2Noise_2_ch\prominance_and_peak_width_width_over_height\blind_pass_table.mat");
+bp_rec_2_2_ch = bp_rec_2_2_ch.data_to_save;
+bp_rec_2_2_ch.fp_to_aligned = strrep(bp_rec_2_2_ch.fp_to_aligned,"/","\");
+bp_rec_2_2_ch.fp_to_aligned = strrep(bp_rec_2_2_ch.fp_to_aligned,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\subset_recording_spike_sorter_output");
+bp_rec_2_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_rec_2_2_ch.fp_to_sorted_spike_windows_after_purges,"/","\");
+bp_rec_2_2_ch.fp_to_sorted_spike_windows_after_purges = strrep(bp_rec_2_2_ch.fp_to_sorted_spike_windows_after_purges,"\scratch\10595\lddavila\clustering_neuron_spikes_with_deep_learning\Default_Results_Dir","F:\subset_recording_spike_sorter_output");
+
+%% concatenate all the data
+in_common = bp_rec_2_2_ch.Properties.VariableNames;
+blind_pass_table = [bp_rec_1_2_ch;bp_rec_2_2_ch;bp_2_ch(:,in_common)];
+
 %% run the training for the mean only set neural network
 clc;
 train_nn_with_set_based_architecture("blind_pass_table",bp_2_ch,"is_local",true)
 %% run the training for the mean + std set neural network
 clc;
 cell_array_of_waveforms = train_nn_with_set_based_architecture_with_std("blind_pass_table",bp_2_ch,"is_local",true);
+
+%% run the generic set neural network
+train_nn_with_set_based_architecture_generic("blind_pass_table",blind_pass_table,"is_local",true);
 %% now process individual clusters through rhoNet
 true_accuracies = cell2mat(cell_array_of_accuracies) ./ 100; %scale between 0 and 1
 loss = zeros(length(cell_array_of_sizes),1);
