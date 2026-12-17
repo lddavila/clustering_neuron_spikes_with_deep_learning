@@ -103,7 +103,7 @@ elseif ismember("waveforms",options.which_features_to_encode)
     [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d,"use_minimal",true);
     cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")} = {tr_wf,v_wf,tt_wf}; %done to preseve a legacy structure
 end
-array_of_feature_sizes(return_idx(all_feat,"waveforms")) = size(cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")}{1}{1},2);
+array_of_feature_sizes(return_idx(all_feat,"waveforms")) = 300;
 
 
 if ismember("std of encoded waveforms",options.which_features_to_encode)
