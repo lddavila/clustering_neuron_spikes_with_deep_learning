@@ -405,7 +405,7 @@ fprintf(file_id, 'Discretization bins: %s\n', mat2str(options.discretize_bins));
 fprintf(file_id, '\n--- Training Configuration ---\n');
 fprintf(file_id, 'Batch size: %d\n', batch_size);
 fprintf(file_id, 'Number of epochs: %d\n', num_epochs);
-fprintf(file_id, 'Learning rate: %.8g\n', learn_rate);
+fprintf(file_id, 'Learning rate: %.8g\n', learning_rate);
 
 fprintf(file_id, '\n--- Final Results ---\n');
 fprintf(file_id, 'Best validation loss: %.8g\n', best_val_loss);
