@@ -1,8 +1,10 @@
 function [blind_pass_table] = assemble_bp_table_for_set_based_models(options)
 arguments
     options.blind_pass_table = [];
+    options.config = [];
     options.is_local = false;
 end
+config = options.config;
 if ~isempty(options.blind_pass_table)
     blind_pass_table = options.blind_pass_table;
 elseif isempty(options.blind_pass_table) && ~options.is_local

@@ -67,7 +67,7 @@ cell_array_of_data_to_encode = cell(length(options.which_features_to_encode),1);
 
 %% take use the provided blind pass table if available otherwise load and concatenate bp tables
 disp("About to load blind pass table")
-blind_pass_table = assemble_bp_table_for_set_based_models("blind_pass_table",options.blind_pass_table,"is_local",options.is_local);
+blind_pass_table = assemble_bp_table_for_set_based_models("blind_pass_table",options.blind_pass_table,"is_local",options.is_local,"config",config);
 disp("Finished loading blind pass table")
 %% split the table into training/validating/testing data
 if options.target == "accuracy"
