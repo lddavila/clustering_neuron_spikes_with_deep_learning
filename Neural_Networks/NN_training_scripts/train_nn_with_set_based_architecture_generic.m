@@ -359,7 +359,7 @@ for epoch = 1:num_epochs
     plot(training_loss(1:epoch),"DisplayName","Training Loss");
     title(strjoin(all_feat,"\_"));
     save_plots_in_all_formats(f,fullfile(plot_dir,"epoch "+string(epoch)));
-
+    close(f);
     % Save best model
     if validation_loss(epoch) < best_val_loss
         best_val_loss = validation_loss(epoch);
