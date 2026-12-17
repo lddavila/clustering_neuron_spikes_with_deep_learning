@@ -35,7 +35,7 @@ cell_array_of_sizes = cell(num_iterations,1);
 cell_array_of_accuracies = cell(num_iterations,1);
 
 print_status_bar(num_iterations,"assemble_clusters_wf_into_single_structure.m")
-for i=1:num_iterations
+parfor i=1:num_iterations
     current_data = sliced_bp_table{i};
     aligned = load(current_data{1,"fp_to_aligned"});
     aligned = aligned.data_to_save;
