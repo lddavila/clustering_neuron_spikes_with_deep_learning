@@ -1,277 +1,412 @@
-function [cell_array_of_wf] = train_nn_with_set_based_architecture_generic(options)
+function [] = train_nn_with_set_based_architecture_generic(options)
 arguments
     options.blind_pass_table = [];
     options.waveform_data = [];
     options.is_local = false;
     options.which_features_to_encode = ["waveforms"];
-    options.features_to_add_raw = [];
+    options.encode_or_raw = []; %feature needs an encoder = 1; pass feature raw to target predictor = 0;
+    options.dir_to_save_things_to = "";
+    options.target = "accuracy"; %by default it should be accuracy but we could also try tp, fp, fn which could also be very helpful to have a predictor for
+    options.discretize_bins = [0, 100, 500, 1000, 2000, Inf];
+    options.features_to_normalize = []; %should be the same length as options.which_features_to_encode, where a 1 indicates the feature SHOULD be normalized and 0 indicates a feature SHOULD NOT BE NORMALIZED
+    options.aggregation_method = "mean";
 end
 
-%set up a save dir
-[config,save_dir] = set_up_paths(2,"get_config",true,"create_dir_to_save_things_to",true,"name_of_dir_to_save_things_to","train_nn_with_set_based_architecture_generic","overwrite_on_exist",true);
 
-%set up some vital structs which we'll populate downstream
-cell_array_of_encoders = length(options.which_features_to_encode);
-cell_array_of_data_to_encode = length(options.which_features_to_encode) + length(options.features_to_add_raw);
 
-%% take use the provided blind pass table if available
-if ~isempty(options.blind_pass_table)
-    blind_pass_table = options.blind_pass_table;
-end
-%% get the cluster wf if specified
-if ismember("waveforms",options.which_features_to_encode)
-    if options.is_local
-        [cell_array_of_wf,~,~,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table,"use_minimal",true);
-    else
-        [cell_array_of_wf,~,~,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table);
+    function [simple_output] = run_on_all_train_test_val(train,val,test,fcn,varargin)
+        simpler_array = {train,val,test};
+        simple_output = cell(length(simpler_array),1);
+        for k=1:length(simpler_array)
+            simple_output{k} = fcn(simpler_array{k},varargin{:});
+        end
     end
+
+
+all_feat = options.which_features_to_encode;
+if isempty(options.features_to_normalize)
+    options.features_to_normalize = zeros(1,length(all_feat));
 end
 
-%% Placeholder for new features as we develop them
+%% set up paths
+home_dir = cd("..");
+cd("..");
+addpath(genpath(fullfile(pwd,"Neural_Networks/")));
+addpath(genpath(fullfile(pwd,"Grading_scripts")));
+addpath(genpath(fullfile(pwd,"clustering-master")));
+addpath(genpath(fullfile(pwd,"Utility_Functions")));
+cd(home_dir);
+config = spikesort_config();
+
+
+%% set up a save dir
+
+all_existing_experiment_folders = struct2table(dir(options.dir_to_save_things_to));
+all_existing_experiment_folders = all_existing_experiment_folders(all_existing_experiment_folders.isdir & string(all_existing_experiment_folders.name)~= "." & string(all_existing_experiment_folders.name)~="..",:);
+if isempty(all_existing_experiment_folders)
+    experiment_name = "experiment_1";
+else
+    all_existing_files_split_name = split(string(all_existing_experiment_folders.name),"_",2);
+    all_existing_experiment_folders.experiment_number = str2double(all_existing_files_split_name(:,end));
+    all_existing_experiment_folders = sortrows(all_existing_experiment_folders,"experiment_number","descend");
+    last_experiment_number = all_existing_experiment_folders{1,"experiment_number"};
+    all_files_in_last_experiment = struct2table(dir(string(all_existing_experiment_folders{1,"name"})));
+    all_files_in_last_experiment(string(all_files_in_last_experiment.name)~= "." & string(all_existing_experiment_folders.name)~="..",:) = [];
+    if isempty(all_files_in_last_experiment) || ~ismember("completed.txt",string(all_files_in_last_experiment.name))
+        experiment_name = "experiment_" + string(last_experiment_number);
+    else
+        experiment_name = "experiment_" + string(last_experiment_number+1);
+    end
+
+end
+save_dir = create_a_file_if_it_doesnt_exist_and_ret_abs_path(fullfile(options.dir_to_save_things_to,experiment_name));
+
+%% set up some vital structs which we'll populate downstream
+cell_array_of_encoders = cell(length(options.which_features_to_encode),1);
+cell_array_of_data_to_encode = cell(length(options.which_features_to_encode),1);
+
+%% take use the provided blind pass table if available otherwise load and concatenate bp tables
+disp("About to load blind pass table")
+blind_pass_table = assemble_bp_table_for_set_based_models("blind_pass_table",options.blind_pass_table,"is_local",options.is_local);
+disp("Finished loading blind pass table")
+%% split the table into training/validating/testing data
+if options.target == "accuracy"
+    blind_pass_table.target_var = discretize(blind_pass_table.accuracy,0:1:100);
+else
+    blind_pass_table.target_var = discretize(blind_pass_table.(options.target),options.discretize_bins);
+end
+rng(0); %for reproducability
+the_split_data = partition_bp_tables(blind_pass_table,false,"split_into_test_train_val",true);
+
+tr_d = the_split_data{1}; %training rows
+tt_d = the_split_data{2}; %testing rows
+v_d = the_split_data{3}; %validation data
+
+%% balance the classes in training as well as possible
+%we don't want during the training to cheat by focusing on the most
+%prominent classes which makes the prediction trivial
+%we don't do the same to validation or testing because that's how we'll see
+%performance on a more realistically distributed data set
+tr_d = equalize_classes(tr_d,"class_to_use","target_var","minimum_class_count",100);
+%% Put New features between these %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% run_on_all_train_test_val(train,val,test,fcn,varargin)
+all_output_sizes = zeros(length(cell_array_of_encoders),1);
+array_of_feature_sizes = zeros(1,length(options.which_features_to_encode));
+if ismember("waveforms",options.which_features_to_encode) && options.is_local
+    [tr_wf,~,~,tr_d]= assemble_clusters_wf_into_single_structure(tr_d,"use_minimal",true);
+    [v_wf,~,~,v_d]= assemble_clusters_wf_into_single_structure(v_d,"use_minimal",true);
+    [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d,"use_minimal",true);
+    cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")} = {tr_wf,v_wf,tt_wf}; %done to preseve a legacy structure
+elseif ismember("waveforms",options.which_features_to_encode)
+    [tr_wf,~,~,tr_d]= assemble_clusters_wf_into_single_structure(tr_d,"use_minimal",true);
+    [v_wf,~,~,v_d]= assemble_clusters_wf_into_single_structure(v_d,"use_minimal",true);
+    [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d,"use_minimal",true);
+    cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")} = {tr_wf,v_wf,tt_wf}; %done to preseve a legacy structure
+end
+array_of_feature_sizes(return_idx(all_feat,"waveforms")) = size(cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")}{1}{1},2);
+
+
+if ismember("std of encoded waveforms",options.which_features_to_encode)
+    array_of_feature_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
+    all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
+end
+
+
+
+
+
+%  Put New features between these %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% extract target features
+v_a = v_d.(options.target);% validation target variable
+t_a = tr_d.(options.target); %training target variable
+tt_a = tt_d.(options.target); %testing target variable
+%% Normalize features using training data
+[cell_array_of_feat_means,cell_array_of_feat_stds,cell_array_of_feat_var,cell_array_of_data_to_encode] = ...
+    normalize_features_for_set_based_architectures(cell_array_of_data_to_encode,options.features_to_normalize);
 
 %% Populate our array of encoders
 for i=1:length(cell_array_of_encoders)
-    cell_array_of_encoders{i} = [
-        featureInputLayer(size(cell_array_of_data_to_encode,2), ...
+    if ~options.encode_or_raw(i)
+        continue;
+    end
+    num_output_for_current_encoder = 64;
+    number_of_features = array_of_feature_sizes(i);
+    if number_of_features < num_output_for_current_encoder
+        num_output_for_current_encoder = 32;
+    end
+    if number_of_features < num_output_for_current_encoder
+        num_output_for_current_encoder = 16;
+    end
+    if number_of_features < num_output_for_current_encoder
+        num_output_for_current_encoder = 8;
+    end
+    if number_of_features < num_output_for_current_encoder
+        num_output_for_current_encoder = 1;
+    end
+    phiLayers = [
+        featureInputLayer(array_of_feature_sizes(i), ...
         Normalization="none", ...
         Name="waveform_input")
         fullyConnectedLayer(128, Name="phi_fc1")
         reluLayer(Name="phi_relu1")
-        fullyConnectedLayer(64, Name="phi_fc2")
+        fullyConnectedLayer(num_output_for_current_encoder, Name="phi_fc2")
         reluLayer(Name="phi_relu2")
         ];
 
-    phiNet = dlnetwork(phiLayers);
+    cell_array_of_encoders{i} = dlnetwork(phiLayers);
+    all_output_sizes(i) = num_output_for_current_encoder;
 end
-%% 
-blind_pass_table.discrete_accuracy = discretize(blind_pass_table.accuracy,0:1:100);
-data_table = table(corresponding_bp_rows.("Max_Overlap_Unit"),cell_array_of_wf,corresponding_bp_rows.accuracy,'VariableNames',["Max_Overlap_Unit","aligned_wf","accuracy"]);
-split = partition_bp_tables(data_table,false,"split_into_test_train_val",true);
-train_d = split{1}.aligned_wf;
-t_a = split{1}.accuracy;
-test_d = split{2}.aligned_wf;
-tt_a = split{2}.accuracy;
-val_d = split{3}.aligned_wf;
-v_a = split{3}.accuracy;
+%% create a cluster target predictor
+num_features_for_rho = sum(all_output_sizes);
+if options.target=="accuracy"
+    rhoLayers = [
+        featureInputLayer(num_features_for_rho, ...
+        Normalization="none", ...
+        Name="cluster_input")
 
+        fullyConnectedLayer(64, Name="rho_fc1")
+        reluLayer(Name="rho_relu1")
 
-%create a cluster predictor
-rhoLayers = [
-    featureInputLayer(129, ... %this 129 comes from size,64 embedded waveform stuff, and 64 stds for waveform features
-    Normalization="none", ...
-    Name="cluster_input")
+        fullyConnectedLayer(32, Name="rho_fc2")
+        reluLayer(Name="rho_relu2")
 
-    fullyConnectedLayer(64, Name="rho_fc1")
-    reluLayer(Name="rho_relu1")
+        fullyConnectedLayer(1, Name="rho_output")
+        ];
 
-    fullyConnectedLayer(32, Name="rho_fc2")
-    reluLayer(Name="rho_relu2")
+else
+    rhoLayers = [
+        featureInputLayer(num_features_for_rho, ...
+        Normalization="none", ...
+        Name="cluster_input")
 
-    fullyConnectedLayer(1, Name="rho_output")
-    ];
+        fullyConnectedLayer(64, Name="rho_fc1")
+        reluLayer(Name="rho_relu1")
 
+        fullyConnectedLayer(32, Name="rho_fc2")
+        reluLayer(Name="rho_relu2")
+
+        fullyConnectedLayer(length(options.discretize_bins))
+        softmaxLayer
+        ];
+end
 rhoNet = dlnetwork(rhoLayers);
 
 
 
-%% set some training parameters
-num_epochs = 100;
-learning_rate = 1e-4;
-trailingAvgPhi = [];
-trailingAvgSqPhi = [];
-trailingAvgRho = [];
-trailingAvgSqRho = [];
-iteration = 0;
-training_loss = zeros(num_epochs,1);
-num_clusters = numel(train_d);
-
 
 %% Make sure targets are single precision
-true_accuracies = single(t_a) ./ 100;
-
-%% Normalize waveform features using training data
-
-feature_sum = zeros(1,300,'double');
-feature_sum_sq = zeros(1,300,'double');
-num_waveforms = 0;
-
-% Calculate statistics using training data only
-for i = 1:numel(train_d)
-
-    X = double(train_d{i});
-
-    feature_sum = feature_sum + sum(X,1);
-    feature_sum_sq = feature_sum_sq + sum(X.^2,1);
-
-    num_waveforms = num_waveforms + size(X,1);
-
+if options.target=="accuracy"
+    true_targets = single(t_a) ./ 100;
+else
+    true_targets = single(t_a);
 end
+%% print some statistics around what we want
+fprintf('Target min: %.6f\n',min(true_targets));
+fprintf('Target max: %.6f\n',max(true_targets));
+fprintf('Target mean: %.6f\n',mean(true_targets));
+fprintf('Target median: %.6f\n',median(true_targets));
+fprintf('Target std: %.6f\n',std(true_targets));
 
-feature_mean = feature_sum ./ num_waveforms;
-
-feature_var = (feature_sum_sq - ...
-    num_waveforms .* feature_mean.^2) ./ (num_waveforms - 1);
-
-feature_std = sqrt(max(feature_var,0));
-
-% Avoid division by zero
-feature_std(feature_std < 1e-6) = 1;
-
-% Apply the same transformation to all partitions
-for i = 1:numel(train_d)
-    train_d{i} = single((double(train_d{i}) - feature_mean) ./ feature_std);
-end
-
-for i = 1:numel(val_d)
-    val_d{i} = single((double(val_d{i}) - feature_mean) ./ feature_std);
-end
-
-for i = 1:numel(test_d)
-    test_d{i} = single((double(test_d{i}) - feature_mean) ./ feature_std);
-end
-
-
-
-fprintf('Target min: %.6f\n',min(true_accuracies));
-fprintf('Target max: %.6f\n',max(true_accuracies));
-fprintf('Target mean: %.6f\n',mean(true_accuracies));
-fprintf('Target median: %.6f\n',median(true_accuracies));
-fprintf('Target std: %.6f\n',std(true_accuracies));
-
-X = single(train_d{1}.');
+X = single(cell_array_of_data_to_encode{1}{1}{1}.');
 
 fprintf('Waveform min: %.6f\n',min(X,[],'all'));
 fprintf('Waveform max: %.6f\n',max(X,[],'all'));
 fprintf('Waveform mean: %.6f\n',mean(X,'all'));
 fprintf('Waveform std: %.6f\n',std(X,0,'all'));
 
-for i = 1:min(5,numel(train_d))
-    X = single(train_d{i}.');
+for i = 1:min(5,numel(cell_array_of_data_to_encode{1}))
+    X = single(cell_array_of_data_to_encode{1}{1}{i}.');
     fprintf('Cluster %d: min %.4f, max %.4f, mean %.4f, std %.4f\n', ...
         i,min(X,[],'all'),max(X,[],'all'), ...
         mean(X,'all'),std(X,0,'all'));
 end
-%% Training loop
 
+%% set some training parameters
+num_epochs = 100;
+learning_rate = 1e-4;
+cell_array_of_trailingAvgPhi = cell(1,length(cell_array_of_data_to_encode));
+cell_array_of_trailingAvgSqPhi = cell(1,length(cell_array_of_data_to_encode));
+trailingAvgRho = [];
+trailingAvgSqRho = [];
+training_loss = zeros(num_epochs,1);
+num_clusters = size(cell_array_of_data_to_encode{1}{1},1);
 validation_loss = zeros(num_epochs,1);
-
+%% Training loop
 best_val_loss = inf;
-best_phiNet = phiNet;
 best_rhoNet = rhoNet;
-gradPhiAccum = [];
-gradRhoAccum = [];
-
-batch_size = 5;
+optimization_counter = 1;
 for epoch = 1:num_epochs
-
     shuffled_indices = randperm(num_clusters);
-
-    epoch_loss = 0;
-
-    % Reset diagnostics each epoch
-    epoch_predictions = zeros(num_clusters,1);
-    phi_grad_norm = 0;
-    rho_grad_norm = 0;
-    weight_change = 0;
-
-    gradPhiAccum = [];
+    cell_array_of_gradPhiAccum = cell(1,length(cell_array_of_encoders));
     gradRhoAccum = [];
 
     batch_size = 5;
 
+
     for j = 1:num_clusters
 
         i = shuffled_indices(j);
+        target = dlarray(true_targets(i),'CB');
+        assembled_data = cell(1,length(options.which_features_to_encode));
 
-        X = single(train_d{i}.');
-        dlX = dlarray(X,'CB');
+        for q=1:length(assembled_data)
+            try
+                assembled_data{q} = cell_array_of_data_to_encode{q}{1}{i};
+            catch
 
-        target = dlarray(true_accuracies(i),'CB');
-
-        iteration = iteration + 1;
-
+            end
+        end
         [loss,gradPhi,gradRho,prediction] = dlfeval( ...
-            @(p,r,x,t) generic_model_loss(p,r,x,t,add_std=true), ...
-            phiNet,rhoNet,dlX,target);
+            @(p,r,x,t) generic_model_loss(p,r,x,t, ...
+            "which_features_to_encode",options.which_features_to_encode, ...
+            "encode_or_raw",options.encode_or_raw, ...
+            "aggregation_method",options.aggregation_method), ...
+            cell_array_of_encoders,rhoNet,assembled_data,target);
 
-        if isempty(gradPhiAccum)
-            gradPhiAccum = gradPhi;
+        if isempty(gradRhoAccum)
             gradRhoAccum = gradRho;
         else
-            gradPhiAccum = dlupdate(@plus,gradPhiAccum,gradPhi);
             gradRhoAccum = dlupdate(@plus,gradRhoAccum,gradRho);
         end
 
+        for p=1:length(cell_array_of_gradPhiAccum) %accumulate the gradients for all your phi encoders
+            if ~options.encode_or_raw(p)
+                continue;
+            end
+            if isempty(cell_array_of_gradPhiAccum{p})
+                cell_array_of_gradPhiAccum{p} = gradPhi{p};
+            else
+                cell_array_of_gradPhiAccum{p} = dlupdate(@plus,cell_array_of_gradPhiAccum{p},gradPhi{p});
+            end
+        end
+
         if mod(j,batch_size)==0 || j==num_clusters
+            current_batch_size = min(batch_size,mod(j-1,batch_size)+1);
+            for p=1:length(cell_array_of_gradPhiAccum)
+                if ~options.encode_or_raw(p)
+                    continue;
+                end
 
-            current_batch_size = ...
-                min(batch_size,mod(j-1,batch_size)+1);
+                %use the accumulated gradients and divide them by your
+                %batch size to get a mean gradient
+                cell_array_of_gradPhiAccum{p} = dlupdate(@(g) g./current_batch_size,cell_array_of_gradPhiAccum{p});
 
-            gradPhiAccum = dlupdate( ...
-                @(g) g./current_batch_size,gradPhiAccum);
+                %update encoders with the mean gradient
+                [cell_array_of_encoders{p},cell_array_of_trailingAvgPhi{p},cell_array_of_trailingAvgSqPhi{p}] = adamupdate( ...
+                    cell_array_of_encoders{p},cell_array_of_gradPhiAccum{p}, ...
+                    cell_array_of_trailingAvgPhi{p},cell_array_of_trailingAvgSqPhi{p}, ...
+                    optimization_counter,learning_rate);
+            end
 
-            gradRhoAccum = dlupdate( ...
-                @(g) g./current_batch_size,gradRhoAccum);
-
-            [phiNet,trailingAvgPhi,trailingAvgSqPhi] = adamupdate( ...
-                phiNet,gradPhiAccum, ...
-                trailingAvgPhi,trailingAvgSqPhi, ...
-                iteration,learning_rate);
-
+            gradRhoAccum = dlupdate(@(g) g./current_batch_size,gradRhoAccum);
             [rhoNet,trailingAvgRho,trailingAvgSqRho] = adamupdate( ...
                 rhoNet,gradRhoAccum, ...
                 trailingAvgRho,trailingAvgSqRho, ...
-                iteration,learning_rate);
+                optimization_counter,learning_rate);
 
-            gradPhiAccum = [];
+            %reset the accumulated gradients since we have completed the
+            %update
+            cell_array_of_gradPhiAccum = cell(1,length(cell_array_of_data_to_encode));
             gradRhoAccum = [];
+            optimization_counter = optimization_counter+1;
 
         end
     end
 
-    % Calculate epoch losses
-    training_loss(epoch) = evaluate_model( ...
-        phiNet,rhoNet,train_d,t_a,"add_std",true);
 
-    validation_loss(epoch) = evaluate_model( ...
-        phiNet,rhoNet,val_d,v_a,"add_std",true);
+    % Calculate epoch loss
+    assembled_training_data = cell(1,length(options.which_features_to_encode));
+    for q=1:length(assembled_training_data)
+        try
+            assembled_training_data{q} = cell_array_of_data_to_encode{q}{1};
+        catch
+        end
+    end
+    %get the loss on training data
+    training_loss(epoch) = generic_evaluate_model(cell_array_of_encoders,rhoNet,assembled_training_data,t_a, ...
+        "which_features_to_encode",options.which_features_to_encode, ...
+        "encode_or_raw",options.encode_or_raw, ...
+        "aggregation_method",options.aggregation_method);
 
-    figure;
+    %get the validation data
+    assembled_val_data = cell(1,length(options.which_features_to_encode));
+    for q=1:length(assembled_val_data)
+        try
+            assembled_val_data{q} = cell_array_of_data_to_encode{q}{2};
+        catch
+        end
+    end
+
+    %get the loss on the validation data
+    validation_loss(epoch) = generic_evaluate_model(cell_array_of_encoders,rhoNet,assembled_val_data,v_a, ...
+        "which_features_to_encode",options.which_features_to_encode, ...
+        "encode_or_raw",options.encode_or_raw, ...
+        "aggregation_method",options.aggregation_method);
+
+    %plot the loss
+    if options.is_local
+        f = figure;
+    else
+        f = figure('Visible', 'off'); % or figure(Visible=false)
+    end
+    plot_dir = create_a_file_if_it_doesnt_exist_and_ret_abs_path(fullfile(save_dir,"plot_dir"));
     plot(validation_loss(1:epoch),"DisplayName","Validation Loss");
     hold on;
     plot(training_loss(1:epoch),"DisplayName","Training Loss");
-    title("Set based architecture with mean and std")
-    save_plots_in_all_formats(gcf,fullfile(save_dir,"epoch "+string(epoch)));
+    title(strjoin(all_feat,"\_"));
+    save_plots_in_all_formats(f,fullfile(plot_dir,"epoch "+string(epoch)));
 
     % Save best model
     if validation_loss(epoch) < best_val_loss
-
         best_val_loss = validation_loss(epoch);
-
-        best_phiNet = phiNet;
+        best_phiNet = cell_array_of_encoders;
         best_rhoNet = rhoNet;
-
     end
 
     % Diagnostics
     fprintf('\nEpoch %d/%d\n',epoch,num_epochs);
-
-    fprintf('Training loss: %.6f | Validation loss: %.6f\n', ...
-        training_loss(epoch),validation_loss(epoch));
-
-    % fprintf('Gradient norms: phi = %.8g | rho = %.8g\n', ...
-    %     sqrt(double(extractdata(phi_grad_norm))), ...
-    %     sqrt(double(extractdata(rho_grad_norm))));
-
-    fprintf('Weight change: %.8g\n',weight_change);
-
-    fprintf('Prediction range: %.6f - %.6f\n', ...
-        min(epoch_predictions),max(epoch_predictions));
-
-    fprintf('Prediction mean: %.6f\n',mean(epoch_predictions));
+    fprintf('Training loss: %.6f | Validation loss: %.6f\n',training_loss(epoch),validation_loss(epoch));
 
 end
+
+
 %% Restore best model
-phiNet = best_phiNet;
 rhoNet = best_rhoNet;
+cell_array_of_encoders = best_phiNet;
+save_struct = struct();
+save_struct.rho = rhoNet;
+save_struct.phi = cell_array_of_encoders;
+save_struct.mean = cell_array_of_feat_means;
+save_struct.var = cell_array_of_feat_var;
+save_struct.std = cell_array_of_feat_stds;
+save_struct.all_features = all_feat;
+save_struct.aggregation_method = options.aggregation_method;
+par_save(fullfile(save_dir,"trained_nets.mat"),save_struct);
+
+%% record that the training was completed
+file_id = fopen(fullfile(save_dir, 'completed.txt'), 'w');
+
+assert(file_id ~= -1, 'Could not create completed.txt');
+
+fprintf(file_id, 'Experiment completed: %s\n\n', string(datetime("now")));
+
+fprintf(file_id, '--- Experiment Parameters ---\n');
+fprintf(file_id, 'Target: %s\n', options.target);
+fprintf(file_id, 'Features: %s\n', strjoin(options.which_features_to_encode, ', '));
+fprintf(file_id, 'Encode or raw: %s\n', mat2str(options.encode_or_raw));
+fprintf(file_id, 'Features to normalize: %s\n', mat2str(options.features_to_normalize));
+fprintf(file_id, 'Aggregation method: %s\n', options.aggregation_method);
+fprintf(file_id, 'Discretization bins: %s\n', mat2str(options.discretize_bins));
+
+fprintf(file_id, '\n--- Training Configuration ---\n');
+fprintf(file_id, 'Batch size: %d\n', batch_size);
+fprintf(file_id, 'Number of epochs: %d\n', num_epochs);
+fprintf(file_id, 'Learning rate: %.8g\n', learn_rate);
+
+fprintf(file_id, '\n--- Final Results ---\n');
+fprintf(file_id, 'Best validation loss: %.8g\n', best_val_loss);
+fprintf(file_id, 'Best epoch: %d\n', best_epoch);
+
+fclose(file_id);
 end

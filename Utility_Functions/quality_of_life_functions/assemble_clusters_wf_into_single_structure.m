@@ -7,6 +7,7 @@ arguments
     options.minimal_value = 10;
     options.balance_by_accuracy = false;
     options.balanced_bins = 0:1:100;
+    options.return_as_dlarray = false;
 end
 
 if options.balance_by_accuracy

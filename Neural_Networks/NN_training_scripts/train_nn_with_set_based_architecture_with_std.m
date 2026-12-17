@@ -14,7 +14,7 @@ end
 if options.is_local
     [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table,"use_minimal",true);
 else
-    [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table,"balance_by_accuracy",true);
+    [cell_array_of_wf,cell_array_of_sizes,cell_array_of_accuracies,corresponding_bp_rows]= assemble_clusters_wf_into_single_structure(blind_pass_table);
 end
 
 blind_pass_table.discrete_accuracy = discretize(blind_pass_table.accuracy,0:1:100);
@@ -201,14 +201,11 @@ for epoch = 1:num_epochs
 
         if mod(j,batch_size)==0 || j==num_clusters
 
-            current_batch_size = ...
-                min(batch_size,mod(j-1,batch_size)+1);
+            current_batch_size = min(batch_size,mod(j-1,batch_size)+1);
 
-            gradPhiAccum = dlupdate( ...
-                @(g) g./current_batch_size,gradPhiAccum);
+            gradPhiAccum = dlupdate(@(g) g./current_batch_size,gradPhiAccum);
 
-            gradRhoAccum = dlupdate( ...
-                @(g) g./current_batch_size,gradRhoAccum);
+            gradRhoAccum = dlupdate(@(g) g./current_batch_size,gradRhoAccum);
 
             [phiNet,trailingAvgPhi,trailingAvgSqPhi] = adamupdate( ...
                 phiNet,gradPhiAccum, ...

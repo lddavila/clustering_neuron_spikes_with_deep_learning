@@ -16,7 +16,6 @@ z_mean = mean(Z,2);
 if options.add_std
     %std aggregation
     variance = mean((Z-z_mean).^2,2);
-
     z_std = sqrt(variance + 1e-8); %guards against NaNs being introduced
 end
 % Cluster size
