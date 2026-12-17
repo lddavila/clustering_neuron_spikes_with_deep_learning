@@ -98,9 +98,9 @@ if ismember("waveforms",options.which_features_to_encode) && options.is_local
     [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d,"use_minimal",true);
     cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")} = {tr_wf,v_wf,tt_wf}; %done to preseve a legacy structure
 elseif ismember("waveforms",options.which_features_to_encode)
-    [tr_wf,~,~,tr_d]= assemble_clusters_wf_into_single_structure(tr_d,"use_minimal",true);
-    [v_wf,~,~,v_d]= assemble_clusters_wf_into_single_structure(v_d,"use_minimal",true);
-    [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d,"use_minimal",true);
+    [tr_wf,~,~,tr_d]= assemble_clusters_wf_into_single_structure(tr_d);
+    [v_wf,~,~,v_d]= assemble_clusters_wf_into_single_structure(v_d);
+    [tt_wf,~,~,tt_d]= assemble_clusters_wf_into_single_structure(tt_d);
     cell_array_of_data_to_encode{return_idx(all_feat,"waveforms")} = {tr_wf,v_wf,tt_wf}; %done to preseve a legacy structure
 end
 array_of_feature_sizes(return_idx(all_feat,"waveforms")) = 300;
@@ -239,6 +239,7 @@ validation_loss = zeros(num_epochs,1);
 best_val_loss = inf;
 best_rhoNet = rhoNet;
 optimization_counter = 1;
+best_epoch = 1;
 for epoch = 1:num_epochs
     shuffled_indices = randperm(num_clusters);
     cell_array_of_gradPhiAccum = cell(1,length(cell_array_of_encoders));
@@ -362,6 +363,7 @@ for epoch = 1:num_epochs
     close(f);
     % Save best model
     if validation_loss(epoch) < best_val_loss
+        best_epoch = epoch;
         best_val_loss = validation_loss(epoch);
         best_phiNet = cell_array_of_encoders;
         best_rhoNet = rhoNet;
