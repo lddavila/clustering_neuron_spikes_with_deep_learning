@@ -43,6 +43,16 @@ for i = 1:length(cell_array_of_encoders)
 end
 
 % Backpropagate through all networks simultaneously
-[gradPhi, gradRho] = dlgradient(loss, encoder_learnables(logical(options.encode_or_raw)), rhoNet.Learnables);
+[encoded_grads, gradRho] = dlgradient( ...
+    loss, ...
+    encoder_learnables(logical(options.encode_or_raw)), ...
+    rhoNet.Learnables);
 
+gradPhi = cell(size(cell_array_of_encoders));
+
+encoded_indices = find(logical(options.encode_or_raw));
+
+for k = 1:numel(encoded_indices)
+    gradPhi{encoded_indices(k)} = encoded_grads{k};
+end
 end
