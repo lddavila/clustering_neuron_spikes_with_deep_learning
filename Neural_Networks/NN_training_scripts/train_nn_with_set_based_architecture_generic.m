@@ -111,7 +111,9 @@ if ismember("std of encoded waveforms",options.which_features_to_encode)
     all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
 end
 
-
+disp("Finished extracting features")
+disp("Distribution of Target catergories")
+groupcounts(tr_d,"target_var")
 
 
 
@@ -124,7 +126,7 @@ tt_a = tt_d.(options.target); %testing target variable
 %% Normalize features using training data
 [cell_array_of_feat_means,cell_array_of_feat_stds,cell_array_of_feat_var,cell_array_of_data_to_encode] = ...
     normalize_features_for_set_based_architectures(cell_array_of_data_to_encode,options.features_to_normalize);
-
+disp("Finished Normalizing");
 %% Populate our array of encoders
 for i=1:length(cell_array_of_encoders)
     if ~options.encode_or_raw(i)
@@ -157,6 +159,7 @@ for i=1:length(cell_array_of_encoders)
     cell_array_of_encoders{i} = dlnetwork(phiLayers);
     all_output_sizes(i) = num_output_for_current_encoder;
 end
+disp("Finished populating encoders")
 %% create a cluster target predictor
 num_features_for_rho = sum(all_output_sizes);
 if options.target=="accuracy"
@@ -192,7 +195,7 @@ else
 end
 rhoNet = dlnetwork(rhoLayers);
 
-
+disp("Finished creating the rho")
 
 
 %% Make sure targets are single precision
