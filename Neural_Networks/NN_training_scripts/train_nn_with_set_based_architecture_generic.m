@@ -51,7 +51,7 @@ else
     all_existing_experiment_folders = sortrows(all_existing_experiment_folders,"experiment_number","descend");
     last_experiment_number = all_existing_experiment_folders{1,"experiment_number"};
     all_files_in_last_experiment = struct2table(dir(string(all_existing_experiment_folders{1,"name"})));
-    all_files_in_last_experiment(string(all_files_in_last_experiment.name)~= "." & string(all_existing_experiment_folders.name)~="..",:) = [];
+    all_files_in_last_experiment(string(all_files_in_last_experiment.name)== "." & string(all_files_in_last_experiment.name)=="..",:) = [];
     if isempty(all_files_in_last_experiment) || ~ismember("completed.txt",string(all_files_in_last_experiment.name))
         experiment_name = "experiment_" + string(last_experiment_number);
     else
@@ -224,7 +224,7 @@ end
 
 %% set some training parameters
 num_epochs = 100;
-learning_rate = 1e-4;
+learning_rate = 1e-5;
 cell_array_of_trailingAvgPhi = cell(1,length(cell_array_of_data_to_encode));
 cell_array_of_trailingAvgSqPhi = cell(1,length(cell_array_of_data_to_encode));
 trailingAvgRho = [];
