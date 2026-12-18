@@ -68,6 +68,11 @@ cell_array_of_data_to_encode = cell(length(options.which_features_to_encode),1);
 %% take use the provided blind pass table if available otherwise load and concatenate bp tables
 disp("About to load blind pass table")
 blind_pass_table = assemble_bp_table_for_set_based_models("blind_pass_table",options.blind_pass_table,"is_local",options.is_local,"config",config);
+table_vars = string(blind_pass_table.Properties.VariableNames);
+if ~ismember("cluster_size",table_vars)
+    blind_pass_table = get_cluster_size(blind_pass_table);
+    table_vars = string(blind_pass_table.Properties.VariableNames);
+end
 disp("Finished loading blind pass table")
 %% split the table into training/validating/testing data
 if options.target == "accuracy"
@@ -106,8 +111,17 @@ end
 array_of_feature_sizes(return_idx(all_feat,"waveforms")) = 300;
 
 
-if ismember("std of encoded waveforms",options.which_features_to_encode)
+if ismember("std of encoded waveforms",all_feat)
     array_of_feature_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
+    all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
+end
+
+if ismember("cluster_size",all_feat)
+    cell_array_of_data_to_encode{return_idx(all_feat,"cluster_size")} = {tr_d.cluster_size,v_d.cluster_size,tt_d.cluster_size}; %done to preseve a legacy structure
+    all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 1;
+end
+
+if ismember("cv of encoded waveforms",all_feat)
     all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
 end
 
@@ -374,7 +388,39 @@ for epoch = 1:num_epochs
     fprintf('Training loss: %.6f | Validation loss: %.6f\n',training_loss(epoch),validation_loss(epoch));
 
 end
+assembled_tt_data = cell(1,length(options.which_features_to_encode));
+for q=1:length(assembled_tt_data)
+    try
+        assembled_tt_data{q} = cell_array_of_data_to_encode{q}{3}; %for test data
+    catch
+    end
+end
 
+%get the loss on the validation data
+[mse,rmse,mae,median_absolute_error,bias,r_squared,errors,predictions] = generic_evaluate_model(cell_array_of_encoders,rhoNet,assembled_tt_data,t_a, ...
+    "which_features_to_encode",options.which_features_to_encode, ...
+    "encode_or_raw",options.encode_or_raw, ...
+    "aggregation_method",options.aggregation_method);
+plot_of_t_vs_p = create_a_file_if_it_doesnt_exist_and_ret_abs_path(fullfile(save_dir,"target_vs_predicted"));
+if options.is_local
+    f = figure;
+else
+    f = figure('Visible', 'off'); % or figure(Visible=false)
+end
+scatter(t_a./100, predictions, 10, 'filled');
+hold on;
+plot([0 1], [0 1], 'k--');
+hold off;
+
+xlabel("Actual Accuracy");
+ylabel("Predicted Accuracy");
+title("Actual vs Predicted Cluster Accuracy");
+xlim([0 1]);
+ylim([0 1]);
+axis square;
+grid on;
+save_plots_in_all_formats(f,fullfile(plot_of_t_vs_p,"Target Vs Predicted"));
+close(f);
 
 %% Restore best model
 rhoNet = best_rhoNet;
@@ -387,6 +433,16 @@ save_struct.var = cell_array_of_feat_var;
 save_struct.std = cell_array_of_feat_stds;
 save_struct.all_features = all_feat;
 save_struct.aggregation_method = options.aggregation_method;
+%mse,rmse,mae,median_absolute_error,bias,r_squared,errors
+save_struct.mse = mse;
+save_struct.rmse = rmse;
+save_struct.mae = mae;
+save_struct.median_absolute_error = median_absolute_error;
+save_struct.bias = bias;
+save_struct.r_squared = r_squared;
+save_struct.errors = errors;
+save_struct.test_data = assembled_tt_data;
+save_struct.predictions = predictions;
 par_save(fullfile(save_dir,"trained_nets.mat"),save_struct);
 
 %% record that the training was completed
@@ -412,6 +468,13 @@ fprintf(file_id, 'Learning rate: %.8g\n', learning_rate);
 fprintf(file_id, '\n--- Final Results ---\n');
 fprintf(file_id, 'Best validation loss: %.8g\n', best_val_loss);
 fprintf(file_id, 'Best epoch: %d\n', best_epoch);
+
+%mse,rmse,mae,median_absolute_error,bias,r_squared,errors
+fprintf(file_id, 'MSE: %.8g\n',mse);
+fprintf(file_id, 'RMSE: %.8g\n',rmse);
+fprintf(file_id, 'MAE: %.8g\n',mae);
+fprintf(file_id, 'Median absolute error: %.8g\n',median_absolute_error);
+fprintf(file_id, 'R-Squared: %.8g\n',r_squared);
 
 fclose(file_id);
 end

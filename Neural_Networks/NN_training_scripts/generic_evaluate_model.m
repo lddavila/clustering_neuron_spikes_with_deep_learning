@@ -1,4 +1,4 @@
-function mse = generic_evaluate_model(cell_array_of_encoders,rhoNet,cell_array_of_raw_data,targets,options)
+function [mse,rmse,mae,median_absolute_error,bias,r_squared,errors,predictions] = generic_evaluate_model(cell_array_of_encoders,rhoNet,cell_array_of_raw_data,targets,options)
 arguments
     cell_array_of_encoders cell
     rhoNet dlnetwork
@@ -13,6 +13,8 @@ arguments
     options.encode_or_raw = [];%feature needs an encoder = 1; pass feature raw to target predictor = 0;
     options.aggregation_method = "mean"; %the method we use to aggregate the output of the encoder function
     options.target_type = "accuracy";
+    options.data_type = "";
+    options.target_bin_edges = 0:.1:1;
 
 end
 
@@ -24,17 +26,38 @@ end
 % Cluster representation
 cluster_representation = vertcat(cell_array_of_target_encoder_input{:});
 predictions = predict(rhoNet,cluster_representation);
-
 predictions = double(extractdata(predictions));
+errors = predictions - targets;
+absolute_errors = abs(errors);
 
+mse = mean(errors.^2);
+rmse = sqrt(mse);
+mae = mean(absolute_errors);
+median_absolute_error = median(absolute_errors);
+bias = mean(errors);
 
+% R-squared
+ss_res = sum(errors.^2);
+ss_tot = sum((targets - mean(targets)).^2);
 
-
-if options.target_type == "accuracy"
-    targets = double(targets(:)) ./ 100;
+if ss_tot > 0
+    r_squared = 1 - ss_res/ss_tot;
 else
-    targets = double(targets(:));
+    r_squared = NaN;
 end
-mse = mean((predictions-targets).^2,"all");
 
+% Convert accuracy errors into percentage points
+if options.target_type == "accuracy"
+    rmse = rmse * 100;
+    mae = mae * 100;
+    median_absolute_error = median_absolute_error * 100;
+    bias = bias * 100;
+end
+
+fprintf("MSE: %.6f\n", mse);
+fprintf("RMSE: %.4f\n", rmse);
+fprintf("MAE: %.4f\n", mae);
+fprintf("Median Absolute Error: %.4f\n", median_absolute_error);
+fprintf("Bias: %.4f\n", bias);
+fprintf("R-squared: %.4f\n", r_squared);
 end

@@ -65,9 +65,6 @@ for i=1:length(cell_array_of_target_encoder_input)
             num_clusters = size(cell_array_of_raw_encoded_data{waveform_idx},2);
         end
 
-        
-
-
         if options.whose_calling =="" %for when there's only 1 cluster as is the case in generic_model_loss
             std_by_cluster = dlarray(std(cell_array_of_raw_encoded_data{return_idx(options.which_features_to_encode,"waveforms")},0,2));
         else %more multiple clusters such is the case in generic_evaluate_model.m
@@ -80,6 +77,6 @@ for i=1:length(cell_array_of_target_encoder_input)
         cell_array_of_target_encoder_input{i} = std_by_cluster;
         continue;
     end
-    cell_array_of_target_encoder_input{i} = dlarray(cell_array_of_raw_data{i},'BC'); % 1 is for training data
+    cell_array_of_target_encoder_input{i} = dlarray(cell_array_of_raw_data{i},'BC'); 
 end
 end
