@@ -103,6 +103,9 @@ end
 % run_on_all_train_test_val(train,val,test,fcn,varargin)
 all_output_sizes = zeros(length(cell_array_of_encoders),1);
 array_of_feature_sizes = zeros(1,length(options.which_features_to_encode));
+
+
+
 if ismember("waveforms",options.which_features_to_encode) && options.is_local
     [tr_wf,~,~,tr_d]= assemble_clusters_wf_into_single_structure(tr_d,"use_minimal",true);
     [v_wf,~,~,v_d]= assemble_clusters_wf_into_single_structure(v_d,"use_minimal",true);
@@ -121,11 +124,11 @@ if ismember("std of encoded waveforms",all_feat)
     array_of_feature_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
     all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
 end
-
 if ismember("cluster_size",all_feat)
     cell_array_of_data_to_encode{return_idx(all_feat,"cluster_size")} = {tr_d.cluster_size,v_d.cluster_size,tt_d.cluster_size}; %done to preseve a legacy structure
     all_output_sizes(return_idx(all_feat,"cluster_size")) = 1;
 end
+
 
 if ismember("cv of encoded waveforms",all_feat)
     all_output_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 64;
@@ -262,7 +265,11 @@ for epoch = 1:num_epochs
 
         for q=1:length(assembled_data)
             try
-                assembled_data{q} = cell_array_of_data_to_encode{q}{1}{i};
+                if iscell(cell_array_of_data_to_encode{q}{1})
+                    assembled_data{q} = cell_array_of_data_to_encode{q}{1}{i};
+                else
+                    assembled_data{q} = cell_array_of_data_to_encode{q}{1}(i,:);
+                end
             catch
 
             end

@@ -66,24 +66,10 @@ train_nn_with_set_based_architecture_generic("blind_pass_table",blind_pass_table
     "which_features_to_encode",["waveforms","std of encoded waveforms"], ...
     "features_to_normalize",[1,0],"encode_or_raw",[1,0]);
 
-%% test as though on cluster
+%% try with 3 features
 clc;
-train_nn_with_set_based_architecture_generic(...
+train_nn_with_set_based_architecture_generic("blind_pass_table",blind_pass_table, ...
+    "is_local",true, ...
     "dir_to_save_things_to",save_dir, ...
-    "which_features_to_encode",["waveforms","std of encoded waveforms"], ...
-    "features_to_normalize",[1,0],"encode_or_raw",[1,0]);
-%% now process individual clusters through rhoNet
-true_accuracies = cell2mat(cell_array_of_accuracies) ./ 100; %scale between 0 and 1
-loss = zeros(length(cell_array_of_sizes),1);
-predictions = zeros(length(cell_array_of_wf),1);
-for i=1:length(cell_array_of_wf)
-    X = cell_array_of_wf{i}.';
-    dlX = dlarray(X,'CB');%convert to dlarray
-    Z = forward(phiNet,dlX); %deconvolutes the waveforms to the embeddings
-    z_mean = mean(Z,2);%aggregate the waveform embeddings
-    n_feature = dlarray(single(log1p(size(X,2))),'CB'); %add cluster size
-    cluster_representation = [z_mean;n_feature];%build the cluste represenation
-    prediction = forward(rhoNet,cluster_representation);
-    predictions(i) = extractdata(prediction);
-    loss(i) =  (true_accuracies(i) - predictions(i))^2;
-end
+    "which_features_to_encode",["waveforms","std of encoded waveforms","cluster_size"], ...
+    "features_to_normalize",[1,0,0],"encode_or_raw",[1,0,0]);
