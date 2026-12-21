@@ -27,7 +27,7 @@ end
 cluster_representation = vertcat(cell_array_of_target_encoder_input{:});
 predictions = predict(rhoNet,cluster_representation);
 predictions = double(extractdata(predictions));
-errors = predictions - targets;
+errors = predictions.' - targets;
 absolute_errors = abs(errors);
 
 mse = mean(errors.^2);

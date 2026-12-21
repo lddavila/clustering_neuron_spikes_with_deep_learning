@@ -76,9 +76,9 @@ end
 disp("Finished loading blind pass table")
 %% split the table into training/validating/testing data
 if options.target == "accuracy"
-    blind_pass_table.target_var = discretize(blind_pass_table.accuracy,0:1:100);
+    blind_pass_table.target_var = discretize(blind_pass_table.accuracy,0:50:100);
 else
-    blind_pass_table.target_var = discretize(blind_pass_table.(options.target),options.discretize_bins);
+    blind_pass_table.target_var = blind_pass_table.(options.target);
 end
 rng(0); %for reproducability
 the_split_data = partition_bp_tables(blind_pass_table,false,"split_into_test_train_val",true);
@@ -91,8 +91,14 @@ v_d = the_split_data{3}; %validation data
 %we don't want during the training to cheat by focusing on the most
 %prominent classes which makes the prediction trivial
 %we don't do the same to validation or testing because that's how we'll see
-%performance on a more realistically distributed data set
-tr_d = equalize_classes(tr_d,"class_to_use","target_var","minimum_class_count",100);
+%performance on a more realistically distributed data set 
+%We only do this if it's accuracy because accuracy is bound between 0-100
+%while the other targets ("fp","fn","tp") are continuous ints so we cannot
+%make them discrete unless we reduce them to classes which won't be helpful
+%in this implementation
+if options.target=="accuracy"
+    tr_d = equalize_classes(tr_d,"class_to_use","target_var","minimum_class_count",100);
+end
 %% Put New features between these %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % run_on_all_train_test_val(train,val,test,fcn,varargin)
 all_output_sizes = zeros(length(cell_array_of_encoders),1);
@@ -118,11 +124,12 @@ end
 
 if ismember("cluster_size",all_feat)
     cell_array_of_data_to_encode{return_idx(all_feat,"cluster_size")} = {tr_d.cluster_size,v_d.cluster_size,tt_d.cluster_size}; %done to preseve a legacy structure
-    all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 1;
+    all_output_sizes(return_idx(all_feat,"cluster_size")) = 1;
 end
 
 if ismember("cv of encoded waveforms",all_feat)
-    all_output_sizes(return_idx(all_feat,"std of encoded waveforms")) = 64;
+    all_output_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 64;
+    all_output_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 1;
 end
 
 disp("Finished extracting features")
@@ -176,37 +183,21 @@ end
 disp("Finished populating encoders")
 %% create a cluster target predictor
 num_features_for_rho = sum(all_output_sizes);
-if options.target=="accuracy"
-    rhoLayers = [
-        featureInputLayer(num_features_for_rho, ...
-        Normalization="none", ...
-        Name="cluster_input")
 
-        fullyConnectedLayer(64, Name="rho_fc1")
-        reluLayer(Name="rho_relu1")
+rhoLayers = [
+    featureInputLayer(num_features_for_rho, ...
+    Normalization="none", ...
+    Name="cluster_input")
 
-        fullyConnectedLayer(32, Name="rho_fc2")
-        reluLayer(Name="rho_relu2")
+    fullyConnectedLayer(64, Name="rho_fc1")
+    reluLayer(Name="rho_relu1")
 
-        fullyConnectedLayer(1, Name="rho_output")
-        ];
+    fullyConnectedLayer(32, Name="rho_fc2")
+    reluLayer(Name="rho_relu2")
 
-else
-    rhoLayers = [
-        featureInputLayer(num_features_for_rho, ...
-        Normalization="none", ...
-        Name="cluster_input")
+    fullyConnectedLayer(1, Name="rho_output")
+    ];
 
-        fullyConnectedLayer(64, Name="rho_fc1")
-        reluLayer(Name="rho_relu1")
-
-        fullyConnectedLayer(32, Name="rho_fc2")
-        reluLayer(Name="rho_relu2")
-
-        fullyConnectedLayer(length(options.discretize_bins))
-        softmaxLayer
-        ];
-end
 rhoNet = dlnetwork(rhoLayers);
 
 disp("Finished creating the rho")
@@ -252,6 +243,7 @@ validation_loss = zeros(num_epochs,1);
 %% Training loop
 best_val_loss = inf;
 best_rhoNet = rhoNet;
+best_phiNet = cell_array_of_encoders;
 optimization_counter = 1;
 best_epoch = 1;
 for epoch = 1:num_epochs
@@ -388,6 +380,12 @@ for epoch = 1:num_epochs
     fprintf('Training loss: %.6f | Validation loss: %.6f\n',training_loss(epoch),validation_loss(epoch));
 
 end
+
+%restore the best version of the data
+rhoNet = best_rhoNet;
+cell_array_of_encoders = best_phiNet;
+
+%get test data
 assembled_tt_data = cell(1,length(options.which_features_to_encode));
 for q=1:length(assembled_tt_data)
     try
@@ -396,8 +394,8 @@ for q=1:length(assembled_tt_data)
     end
 end
 
-%get the loss on the validation data
-[mse,rmse,mae,median_absolute_error,bias,r_squared,errors,predictions] = generic_evaluate_model(cell_array_of_encoders,rhoNet,assembled_tt_data,t_a, ...
+%get the loss on the test data
+[mse,rmse,mae,median_absolute_error,bias,r_squared,errors,predictions] = generic_evaluate_model(cell_array_of_encoders,rhoNet,assembled_tt_data,tt_a, ...
     "which_features_to_encode",options.which_features_to_encode, ...
     "encode_or_raw",options.encode_or_raw, ...
     "aggregation_method",options.aggregation_method);
@@ -407,7 +405,7 @@ if options.is_local
 else
     f = figure('Visible', 'off'); % or figure(Visible=false)
 end
-scatter(t_a./100, predictions, 10, 'filled');
+scatter(tt_a./100, predictions, 10, 'filled');
 hold on;
 plot([0 1], [0 1], 'k--');
 hold off;
@@ -423,8 +421,7 @@ save_plots_in_all_formats(f,fullfile(plot_of_t_vs_p,"Target Vs Predicted"));
 close(f);
 
 %% Restore best model
-rhoNet = best_rhoNet;
-cell_array_of_encoders = best_phiNet;
+
 save_struct = struct();
 save_struct.rho = rhoNet;
 save_struct.phi = cell_array_of_encoders;
