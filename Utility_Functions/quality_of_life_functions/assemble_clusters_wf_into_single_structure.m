@@ -38,7 +38,7 @@ print_status_bar(num_iterations,"assemble_clusters_wf_into_single_structure.m")
 for i=1:num_iterations
     current_data = sliced_bp_table{i};
     aligned = load(current_data{1,"fp_to_aligned"});
-    aligned = aligned.data_to_save;
+    aligned = single(aligned.data_to_save);
     local_array = cell(height(current_data),1);
     local_sizes = cell(height(current_data),1);
     local_accuracies = cell(height(current_data),1);

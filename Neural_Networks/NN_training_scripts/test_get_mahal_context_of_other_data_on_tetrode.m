@@ -31,4 +31,5 @@ aligned = load(current_data{1,"fp_to_aligned"});
 aligned = aligned.data_to_save;
 %% get context data
 clc;
-get_mahal_context_of_other_data_on_tetrode(aligned,compare_cluster{1,"cluster_idx"}{1},context_data.cluster_idx);
+rng(0);
+[sampled_unclustered_wf,sampled_other_clust_wfs] = get_mahal_context_of_other_data_on_tetrode(aligned,compare_cluster{1,"cluster_idx"}{1},context_data.cluster_idx);
