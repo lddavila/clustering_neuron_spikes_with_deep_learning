@@ -7,7 +7,6 @@ arguments
 end
 home_dir = cd("..");
 cd("..")
-cd("..");
 
 addpath(genpath(fullfile(pwd,"Neural_Networks/")));
 addpath(genpath(fullfile(pwd,"Grading_scripts")));
