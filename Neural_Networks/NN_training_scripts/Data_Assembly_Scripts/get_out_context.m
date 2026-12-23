@@ -33,6 +33,11 @@ for i=1:height(current_table)
     aligned = aligned.data_to_save;
     other_cluster_idx = other_clusters.cluster_idx;
     ref_cluster_idx = compare_cluster{1,"cluster_idx"}{1};
-    [cell_array_of_unclustered_context{i},cell_array_of_clustered_context{i}] = get_mahal_context_of_other_data_on_tetrode(aligned,ref_cluster_idx,other_cluster_idx);
+    try
+        [cell_array_of_unclustered_context{i},cell_array_of_clustered_context{i}] = get_mahal_context_of_other_data_on_tetrode(aligned,ref_cluster_idx,other_cluster_idx);
+    catch
+        disp("Errored for row ")
+        disp(compare_cluster(:,["rec_label","Z Score","Tetrode","Cluster","cluster_size"]));
+    end
 end
 end
