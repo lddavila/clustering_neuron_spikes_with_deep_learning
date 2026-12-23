@@ -24,7 +24,8 @@ if isempty(options.blind_pass_table)
 else
     blind_pass_table = options.blind_pass_table;
 end
-
+blind_pass_table = get_cluster_size(blind_pass_table);
+blind_pass_table(blind_pass_table.cluster_size==1,:) = [];
 rng(0)
 blind_pass_table.discrete_acc = discretize(blind_pass_table.accuracy,0:1:100);
 split_data = partition_bp_tables(blind_pass_table,false,"split_into_test_train_val",true);
