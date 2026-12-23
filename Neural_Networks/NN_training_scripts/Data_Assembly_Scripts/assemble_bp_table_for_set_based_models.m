@@ -31,11 +31,14 @@ elseif isempty(options.blind_pass_table) && ~options.is_local
         "accuracy"
         "tp"
         "fn"
-        "fp"];
+        "fp"
+        "rec_label"];
     for i=1:height(all_blind_pass_tables)
         curr_bp_table = load(fullfile(all_blind_pass_tables{i,"folder"},all_blind_pass_tables{i,"name"}));
         curr_bp_table = curr_bp_table.data_to_save;
+        curr_bp_table.rec_label = repelem(all_blind_pass_tables{i,"name"},height(curr_bp_table),1);
         blind_pass_table = [blind_pass_table;curr_bp_table(:,in_common)];
+        fprintf("loaded %i / %i blind pass tables\n",i,height(all_blind_pass_tables));
     end
 end
 end

@@ -131,8 +131,14 @@ end
 
 
 if ismember("cv of encoded waveforms",all_feat)
-    all_output_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 64;
     all_output_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 1;
+    array_of_feature_sizes(return_idx(all_feat,"cv of encoded waveforms")) = 1;
+end
+
+if ismember("unclustered context",all_feat)
+    all_output_sizes(return_idx(all_feat,"unclustered context")) = 64;
+    array_of_feature_sizes(return_idx(all_feat,"unclustered context")) = 300;
+    
 end
 
 disp("Finished extracting features")
