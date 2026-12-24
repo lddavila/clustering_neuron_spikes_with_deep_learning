@@ -9,12 +9,11 @@ arguments
     options.balanced_bins = 0:1:100;
     options.return_as_dlarray = false;
 end
-
+blind_pass_table.row_nums = (1:1:height(blind_pass_table)).';
 if options.balance_by_accuracy
     %discretize accuracy
     blind_pass_table.discrete_accuracy = discretize(blind_pass_table.accuracy,options.balanced_bins);
     %remove_any_with_too_few
-    blind_pass_table.row_nums = (1:1:height(blind_pass_table)).';
     blind_pass_table = equalize_classes(blind_pass_table,"class_to_use","discrete_accuracy","minimum_class_count",100);
 end
 
@@ -60,4 +59,8 @@ cell_array_of_sizes = vertcat(cell_array_of_sizes{:});
 cell_array_of_accuracies = vertcat(cell_array_of_accuracies{:});
 return_rows = vertcat(sliced_bp_table{1:num_iterations});
 
+[return_rows,og_order_idx]= sortrows(return_rows,"row_nums","ascend");
+cell_array_of_data = cell_array_of_data(og_order_idx);
+cell_array_of_sizes = cell_array_of_sizes(og_order_idx);
+cell_array_of_accuracies = cell_array_of_accuracies(og_order_idx);
 end
