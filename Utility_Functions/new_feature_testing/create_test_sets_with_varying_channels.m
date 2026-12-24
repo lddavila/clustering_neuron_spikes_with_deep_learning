@@ -59,7 +59,7 @@ else
 end
 
 %% set all the optional parameters as well as the parametrs which depend on them
-config.BLIND_PASS_DIR_PRECOMPUTED = fullfile(parent_output_dir,"new_features_subset_"+config.RECORDING_NAME+"_"+string(number_of_channels)+"_ch");
+config.BLIND_PASS_DIR_PRECOMPUTED = fullfile(parent_output_dir,"all_new_features_"+config.RECORDING_NAME+"_"+string(number_of_channels)+"_ch");
 split_fp = split(config.BLIND_PASS_DIR_PRECOMPUTED,filesep);
 config.BLIND_PASS_DIR_PRECOMPUTED_ONLY_END = split_fp(end);
 
@@ -71,8 +71,8 @@ config.DIR_WITH_OG_CHANNEL_RECORDINGS = fullfile(data_path,config.RECORDING_NAME
 disp("Finished Setting directories")
 %% get a new art_tetrode_array and set it in the config
 new_tetrode_array = build_channel_configs(number_of_channels,config);
-rand_idxs = randperm(size(new_tetrode_array,1),100);
-config.ART_TETR_ARRAY = new_tetrode_array(rand_idxs,:);
+% rand_idxs = randperm(size(new_tetrode_array,1),100);
+config.ART_TETR_ARRAY = new_tetrode_array;
 
 
 config.ground_truth_cell_array = importdata(config.GT_FP);
